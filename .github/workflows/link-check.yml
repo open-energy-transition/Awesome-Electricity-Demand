@@ -1,6 +1,6 @@
 # Checks the links of the data files. Every week, it checks all of them on
-# main, and keeps one issue open with the links that fail two checks in a
-# row, since a website can be out of reach for a while. On pull requests
+# main, and keeps one issue open while a link fails two checks in a row,
+# since a website can be out of reach for a while. On pull requests
 # that change the data files, it checks the links that they add, and
 # reports those that fail as warnings. A failing link never fails the
 # workflow.
@@ -123,9 +123,9 @@ jobs:
           if [ "$failing" -gt 0 ]; then
             {
               echo
-              echo "Updated by the [weekly link check]($RUN_URL). A link is" \
-                "reported when it fails two checks in a row, and this issue" \
-                "is closed when no link does."
+              echo "Updated by the [weekly link check]($RUN_URL). This" \
+                "issue is open while a link fails two checks in a row, and" \
+                "lists every link that failed this check."
             } >> link_report.md
             if [ -n "$issue" ]; then
               gh issue edit "$issue" --body-file link_report.md

@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import shutil
+import time
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -76,6 +77,25 @@ class Fetcher:
             return Answer(answer, url)
         assert isinstance(answer, Answer)
         return answer
+
+
+@pytest.fixture(autouse=True)
+def waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Record the waits of the check instead of waiting.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Fixture that replaces the sleep of the check.
+
+    Returns
+    -------
+    list of float
+        The seconds of each wait, in order.
+    """
+    seconds: list[float] = []
+    monkeypatch.setattr(time, "sleep", seconds.append)
+    return seconds
 
 
 @pytest.fixture
@@ -210,6 +230,23 @@ def test_unreachable_link_is_tried_again() -> None:
     result = check_links.check_link("https://x.org", [], fetch)
     assert result.status == "ok"
     assert fetch.requested == ["https://x.org", "https://x.org"]
+
+
+def test_server_error_is_tried_after_a_wait(waits: list[float]) -> None:
+    """Wait before requesting again a link with a server error."""
+    fetch = Fetcher({"https://x.org": [503, 503, 200]})
+    result = check_links.check_link("https://x.org", [], fetch)
+    assert result.status == "ok"
+    assert fetch.requested == ["https://x.org"] * 3
+    assert waits == [check_links.RETRY_WAIT_SECONDS] * 2
+
+
+def test_no_wait_after_the_last_attempt(waits: list[float]) -> None:
+    """Wait only before another attempt, and not after a timeout."""
+    fetch = Fetcher({"https://x.org": [LinkError("timed out"), 503, 502]})
+    result = check_links.check_link("https://x.org", [], fetch)
+    assert (result.status, result.detail) == ("unreachable", "HTTP 502")
+    assert waits == [check_links.RETRY_WAIT_SECONDS]
 
 
 def test_catch_all_website_is_unverifiable() -> None:
