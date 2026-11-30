@@ -32,6 +32,7 @@ import logging
 import re
 import ssl
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -55,7 +56,8 @@ USER_AGENT = (
     "+https://github.com/open-energy-transition/Awesome-Electricity-Demand)"
 )
 TIMEOUT_SECONDS = 30
-ATTEMPTS = 2
+ATTEMPTS = 3
+RETRY_WAIT_SECONDS = 20
 WORKERS = 8
 MAX_BYTES = 2_000_000
 BLOCKED_CODES = frozenset({401, 403, 429})
@@ -323,18 +325,26 @@ def check_link(
     such as an application that renders its pages in the browser, gives
     no way to tell without a browser whether the link shows its page,
     so the link is unverifiable, unless it is the home page.
+
+    A link that answers with a server error is requested again after a
+    wait, since a website can answer many requests in a row with server
+    errors for a while, as GitHub answers its pages with 503.
     """
     status: Status = "unreachable"
     detail = ""
+    server_error = False
     for _ in range(ATTEMPTS):
+        if server_error:
+            time.sleep(RETRY_WAIT_SECONDS)
         try:
             answer = fetch(url)
         except LinkError as e:
-            status, detail = "unreachable", str(e)
+            status, detail, server_error = "unreachable", str(e), False
             continue
         code = answer.status
         detail = f"HTTP {code}"
-        if code >= 500:
+        server_error = code >= 500
+        if server_error:
             status = "unreachable"
             continue
         status, detail = _classify(url, answer, missing)
