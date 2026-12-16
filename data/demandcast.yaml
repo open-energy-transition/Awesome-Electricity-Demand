@@ -363,6 +363,20 @@ sources:
     - BGD
   pucsl:
     - LKA
+  ruggles_et_al:
+    - USA-CAL
+    - USA-CAR
+    - USA-CENT
+    - USA-FLA
+    - USA-MIDA
+    - USA-MIDW
+    - USA-NE
+    - USA-NW
+    - USA-NY
+    - USA-SE
+    - USA-SW
+    - USA-TEN
+    - USA-TEX
   so_ups:
     - RUS-CENTER
     - RUS-EAST
